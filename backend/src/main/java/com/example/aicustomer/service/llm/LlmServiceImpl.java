@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 @Service
@@ -81,13 +82,28 @@ public class LlmServiceImpl implements LlmService {
 
     @Override
     public void chatStream(String prompt, List<Message> history, StreamCallback callback) {
-        try {
-            String response = chat(prompt, history);
-            callback.onToken(response);
-            callback.onComplete(response);
-        } catch (Exception e) {
-            callback.onError(e);
-        }
+        // 使用异步方式模拟流式输出
+        CompletableFuture.runAsync(() -> {
+            try {
+                String fullResponse = chat(prompt, history);
+
+                // 模拟流式输出：按字符发送
+                StringBuilder buffer = new StringBuilder();
+                for (int i = 0; i < fullResponse.length(); i++) {
+                    buffer.append(fullResponse.charAt(i));
+                    callback.onToken(String.valueOf(fullResponse.charAt(i)));
+
+                    // 模拟打字延迟
+                    if (i % 3 == 0) {
+                        Thread.sleep(30);
+                    }
+                }
+
+                callback.onComplete(fullResponse);
+            } catch (Exception e) {
+                callback.onError(e);
+            }
+        });
     }
 
     @Override

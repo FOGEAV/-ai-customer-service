@@ -45,11 +45,7 @@
           <el-avatar :size="36">AI</el-avatar>
         </div>
         <div class="message-content">
-          <div class="message-text typing">
-            <span class="dot"></span>
-            <span class="dot"></span>
-            <span class="dot"></span>
-          </div>
+          <div class="message-text">{{ streamingContent || '思考中...' }}</div>
         </div>
       </div>
     </div>
@@ -75,7 +71,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, watch } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
 
@@ -83,6 +79,7 @@ const messageListRef = ref(null)
 const messages = ref([])
 const inputMessage = ref('')
 const loading = ref(false)
+const streamingContent = ref('')
 const sessionId = ref('')
 const providers = ref([])
 const currentProvider = ref('')
@@ -98,7 +95,7 @@ const createSession = async () => {
   }
 }
 
-// 发送消息
+// 发送消息（SSE 流式）
 const sendMessage = async () => {
   if (!inputMessage.value.trim() || loading.value) return
 
@@ -114,28 +111,66 @@ const sendMessage = async () => {
 
   scrollToBottom()
   loading.value = true
+  streamingContent.value = ''
 
   try {
-    const res = await axios.post('/api/chat/send', {
-      sessionId: sessionId.value,
-      message: userMessage
-    })
+    // 使用 SSE 流式请求
+    const eventSource = new EventSource(
+      `/api/chat/stream?message=${encodeURIComponent(userMessage)}&sessionId=${sessionId.value}`
+    )
 
-    // 添加 AI 回复
-    messages.value.push({
-      role: 'assistant',
-      content: res.data.data.message,
-      createdAt: new Date()
-    })
+    let fullResponse = ''
+
+    eventSource.onmessage = (event) => {
+      const data = event.data
+      if (data === '[DONE]') {
+        eventSource.close()
+        // 添加完整回复
+        messages.value.push({
+          role: 'assistant',
+          content: fullResponse,
+          createdAt: new Date()
+        })
+        loading.value = false
+        streamingContent.value = ''
+        scrollToBottom()
+        return
+      }
+      fullResponse += data
+      streamingContent.value = fullResponse
+      scrollToBottom()
+    }
+
+    eventSource.onerror = (error) => {
+      console.error('SSE error:', error)
+      eventSource.close()
+      loading.value = false
+
+      // 如果有部分内容，仍然显示
+      if (streamingContent.value) {
+        messages.value.push({
+          role: 'assistant',
+          content: streamingContent.value,
+          createdAt: new Date()
+        })
+        streamingContent.value = ''
+      } else {
+        messages.value.push({
+          role: 'assistant',
+          content: '抱歉，发生了错误，请稍后重试。',
+          createdAt: new Date()
+        })
+      }
+      scrollToBottom()
+    }
   } catch (e) {
     ElMessage.error('发送失败')
+    loading.value = false
     messages.value.push({
       role: 'assistant',
       content: '抱歉，发生了错误，请稍后重试。',
       createdAt: new Date()
     })
-  } finally {
-    loading.value = false
     scrollToBottom()
   }
 }
@@ -258,6 +293,7 @@ onMounted(() => {
   font-size: 14px;
   line-height: 1.6;
   word-break: break-word;
+  white-space: pre-wrap;
 }
 
 .message-item.user .message-text {
@@ -274,28 +310,6 @@ onMounted(() => {
   margin-top: 4px;
   font-size: 12px;
   color: #909399;
-}
-
-.typing {
-  display: flex;
-  gap: 4px;
-  padding: 16px;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  background: #909399;
-  border-radius: 50%;
-  animation: bounce 1.4s infinite ease-in-out;
-}
-
-.dot:nth-child(1) { animation-delay: -0.32s; }
-.dot:nth-child(2) { animation-delay: -0.16s; }
-
-@keyframes bounce {
-  0%, 80%, 100% { transform: scale(0); }
-  40% { transform: scale(1); }
 }
 
 .input-area {

@@ -71,7 +71,7 @@ public class ChatService {
         return history;
     }
 
-    private void saveMessage(String sessionId, String role, String content) {
+    public void saveMessage(String sessionId, String role, String content) {
         ChatMessage message = new ChatMessage();
         message.setSessionId(sessionId);
         message.setRole(role);

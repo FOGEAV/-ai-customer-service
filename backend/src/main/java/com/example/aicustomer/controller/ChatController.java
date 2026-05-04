@@ -6,6 +6,7 @@ import com.example.aicustomer.service.chat.ChatService;
 import com.example.aicustomer.service.llm.LlmService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/chat")
 @RequiredArgsConstructor
@@ -42,42 +44,51 @@ public class ChatController {
 
         executorService.execute(() -> {
             try {
-                // 1. 保存用户消息
-                chatService.sendMessage(sessionId, message);
-
-                // 2. 获取历史
+                // 1. 获取历史
                 List<LlmService.Message> history = getHistoryForStream(sessionId);
 
-                // 3. 流式调用
+                // 2. 保存用户消息
+                chatService.saveMessage(sessionId, "USER", message);
+
+                // 3. 流式调用 LLM
+                StringBuilder fullResponse = new StringBuilder();
+
                 llmService.chatStream(message, history, new LlmService.StreamCallback() {
                     @Override
                     public void onToken(String token) {
                         try {
+                            fullResponse.append(token);
                             emitter.send(SseEmitter.event()
                                     .data(token, MediaType.TEXT_PLAIN));
                         } catch (IOException e) {
-                            emitter.completeWithError(e);
+                            log.error("Failed to send SSE event", e);
                         }
                     }
 
                     @Override
-                    public void onComplete(String fullResponse) {
+                    public void onComplete(String response) {
                         try {
+                            // 保存助手回复
+                            chatService.saveMessage(sessionId, "ASSISTANT", fullResponse.toString());
+
                             emitter.send(SseEmitter.event()
                                     .data("[DONE]")
                                     .name("complete"));
                             emitter.complete();
-                        } catch (IOException e) {
+                        } catch (Exception e) {
+                            log.error("Failed to complete SSE", e);
                             emitter.completeWithError(e);
                         }
                     }
 
                     @Override
                     public void onError(Throwable error) {
+                        log.error("Stream error", error);
                         emitter.completeWithError(error);
                     }
                 });
             } catch (Exception e) {
+                log.error("Stream chat error", e);
                 emitter.completeWithError(e);
             }
         });

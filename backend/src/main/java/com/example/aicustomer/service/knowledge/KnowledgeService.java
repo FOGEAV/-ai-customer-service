@@ -87,6 +87,13 @@ public class KnowledgeService {
     }
 
     /**
+     * 获取知识库下的文档列表
+     */
+    public List<Document> listDocuments(Long kbId) {
+        return documentRepository.findByKbId(kbId);
+    }
+
+    /**
      * 删除文档
      */
     @Transactional

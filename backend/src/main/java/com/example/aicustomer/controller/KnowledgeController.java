@@ -43,6 +43,11 @@ public class KnowledgeController {
         return Result.success(knowledgeService.getDocumentStatus(documentId));
     }
 
+    @GetMapping("/document/list")
+    public Result<List<Document>> listDocuments(@RequestParam Long kbId) {
+        return Result.success(knowledgeService.listDocuments(kbId));
+    }
+
     @DeleteMapping("/document/{id}")
     public Result<Void> deleteDocument(@PathVariable Long id) {
         knowledgeService.deleteDocument(id);
