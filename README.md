@@ -8,7 +8,7 @@
 - **AI 框架:** LangChain4j
 - **向量数据库:** Qdrant
 - **关系数据库:** MySQL 8.x
-- **LLM:** 多模型支持（通义千问、OpenAI、智谱）
+- **LLM:** 多模型支持（Mimo、DeepSeek、通义千问、OpenAI、智谱）- 动态配置
 - **工具协议:** MCP (Model Context Protocol)
 - **前端:** Vue3 + Element Plus
 - **流式通信:** SSE (Server-Sent Events)
@@ -69,6 +69,15 @@ npm run dev
 - `POST /api/knowledge/document/upload` - 上传文档
 - `GET /api/knowledge/document/status` - 文档状态
 - `DELETE /api/knowledge/document/{id}` - 删除文档
+
+### LLM 配置 API
+
+- `GET /api/llm/providers` - 获取供应商列表
+- `GET /api/llm/templates` - 获取预置模板
+- `POST /api/llm/providers` - 保存/更新供应商
+- `DELETE /api/llm/providers/{id}` - 删除供应商
+- `POST /api/llm/switch` - 切换当前供应商
+- `GET /api/llm/current` - 获取当前供应商
 
 ### MCP 端点
 
