@@ -2,8 +2,9 @@ package com.example.aicustomer.controller;
 
 import com.example.aicustomer.common.Result;
 import com.example.aicustomer.model.entity.ChatMessage;
+import com.example.aicustomer.service.agent.AgentEngine;
 import com.example.aicustomer.service.chat.ChatService;
-import com.example.aicustomer.service.llm.LlmService;
+import com.example.aicustomer.service.skill.SkillContext;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +24,7 @@ import java.util.concurrent.Executors;
 public class ChatController {
 
     private final ChatService chatService;
-    private final LlmService llmService;
+    private final AgentEngine agentEngine;
     private final ExecutorService executorService = Executors.newCachedThreadPool();
 
     @PostMapping("/session")
@@ -40,53 +41,47 @@ public class ChatController {
     @GetMapping("/stream")
     public SseEmitter streamChat(@RequestParam String message,
                                   @RequestParam String sessionId) {
-        SseEmitter emitter = new SseEmitter(60000L); // 60秒超时
+        SseEmitter emitter = new SseEmitter(60000L);
 
         executorService.execute(() -> {
             try {
                 // 1. 获取历史
-                List<LlmService.Message> history = getHistoryForStream(sessionId);
+                List<SkillContext.ChatMessage> history = getHistoryForStream(sessionId);
 
                 // 2. 保存用户消息
                 chatService.saveMessage(sessionId, "USER", message);
 
-                // 3. 流式调用 LLM
-                StringBuilder fullResponse = new StringBuilder();
+                // 3. 通过 Agent 引擎处理
+                AgentEngine.AgentResponse agentResponse = agentEngine.process(message, sessionId, history);
+                String fullResponse = agentResponse.getResponse();
 
-                llmService.chatStream(message, history, new LlmService.StreamCallback() {
-                    @Override
-                    public void onToken(String token) {
-                        try {
-                            fullResponse.append(token);
-                            emitter.send(SseEmitter.event()
-                                    .data(token, MediaType.TEXT_PLAIN));
-                        } catch (IOException e) {
-                            log.error("Failed to send SSE event", e);
+                log.info("Agent used skill: {}", agentResponse.getSkillName());
+
+                // 4. 流式发送响应（模拟逐字输出）
+                for (int i = 0; i < fullResponse.length(); i++) {
+                    try {
+                        emitter.send(SseEmitter.event()
+                                .data(String.valueOf(fullResponse.charAt(i)), MediaType.TEXT_PLAIN));
+
+                        // 模拟打字延迟
+                        if (i % 3 == 0) {
+                            Thread.sleep(30);
                         }
+                    } catch (IOException e) {
+                        log.error("Failed to send SSE event", e);
+                        break;
                     }
+                }
 
-                    @Override
-                    public void onComplete(String response) {
-                        try {
-                            // 保存助手回复
-                            chatService.saveMessage(sessionId, "ASSISTANT", fullResponse.toString());
+                // 5. 保存助手回复
+                chatService.saveMessage(sessionId, "ASSISTANT", fullResponse);
 
-                            emitter.send(SseEmitter.event()
-                                    .data("[DONE]")
-                                    .name("complete"));
-                            emitter.complete();
-                        } catch (Exception e) {
-                            log.error("Failed to complete SSE", e);
-                            emitter.completeWithError(e);
-                        }
-                    }
+                // 6. 发送完成信号
+                emitter.send(SseEmitter.event()
+                        .data("[DONE]")
+                        .name("complete"));
+                emitter.complete();
 
-                    @Override
-                    public void onError(Throwable error) {
-                        log.error("Stream error", error);
-                        emitter.completeWithError(error);
-                    }
-                });
             } catch (Exception e) {
                 log.error("Stream chat error", e);
                 emitter.completeWithError(e);
@@ -101,12 +96,14 @@ public class ChatController {
         return Result.success(chatService.getChatHistory(sessionId));
     }
 
-    private List<LlmService.Message> getHistoryForStream(String sessionId) {
+    private List<SkillContext.ChatMessage> getHistoryForStream(String sessionId) {
         return chatService.getChatHistory(sessionId).stream()
-                .map(msg -> new LlmService.Message(
-                        msg.getRole().toLowerCase(),
-                        msg.getContent()
-                ))
+                .map(msg -> {
+                    SkillContext.ChatMessage skillMsg = new SkillContext.ChatMessage();
+                    skillMsg.setRole(msg.getRole().toLowerCase());
+                    skillMsg.setContent(msg.getContent());
+                    return skillMsg;
+                })
                 .toList();
     }
 
