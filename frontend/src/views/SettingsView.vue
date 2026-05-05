@@ -31,14 +31,15 @@
           {{ maskApiKey(row.apiKey) }}
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column label="状态" width="120">
         <template #default="{ row }">
-          <el-tag v-if="row.isDefault" type="success">默认</el-tag>
+          <el-tag v-if="row.isDefault" type="success">当前使用</el-tag>
           <el-tag v-else type="info">-</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="200">
+      <el-table-column label="操作" width="280">
         <template #default="{ row }">
+          <el-button size="small" @click="testConnection(row)">测试</el-button>
           <el-button size="small" @click="editProvider(row)">编辑</el-button>
           <el-button size="small" @click="setDefault(row)">设为默认</el-button>
           <el-button size="small" type="danger" @click="deleteProvider(row)">删除</el-button>
@@ -212,6 +213,22 @@ const deleteProvider = async (provider) => {
     loadProviders()
   } catch (e) {
     if (e !== 'cancel') ElMessage.error('删除失败')
+  }
+}
+
+// 测试连接
+const testConnection = async (provider) => {
+  try {
+    ElMessage.info('正在测试连接...')
+    const res = await axios.post('/api/chat/send', {
+      sessionId: 'test-' + Date.now(),
+      message: '你好，请回复"连接成功"'
+    })
+    if (res.data.data.message) {
+      ElMessage.success('连接成功：' + res.data.data.message.substring(0, 50))
+    }
+  } catch (e) {
+    ElMessage.error('连接失败：' + (e.response?.data?.message || e.message))
   }
 }
 
