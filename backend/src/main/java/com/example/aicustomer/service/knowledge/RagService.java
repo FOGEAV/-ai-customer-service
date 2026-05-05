@@ -1,6 +1,7 @@
 package com.example.aicustomer.service.knowledge;
 
 import com.example.aicustomer.config.AppConfig;
+import com.example.aicustomer.service.llm.LlmService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,7 +15,33 @@ import java.util.stream.Collectors;
 public class RagService {
 
     private final VectorStoreService vectorStoreService;
+    private final LlmService llmService;
     private final AppConfig appConfig;
+
+    /**
+     * RAG 检索 + 生成回答
+     */
+    public String query(String question) {
+        // 1. 检索相关文档
+        List<SearchResult> results = search(question, appConfig.getKnowledge().getTopK());
+
+        if (results.isEmpty()) {
+            return "抱歉，知识库中没有找到相关信息。";
+        }
+
+        // 2. 构建上下文
+        String context = results.stream()
+                .map(SearchResult::getContent)
+                .collect(Collectors.joining("\n\n"));
+
+        // 3. 构建 Prompt
+        String prompt = buildPrompt(question, context);
+
+        // 4. 调用 LLM 生成回答
+        String answer = llmService.chat(prompt, new ArrayList<>());
+
+        return answer;
+    }
 
     /**
      * RAG 检索 - 向量检索
@@ -34,7 +61,7 @@ public class RagService {
         // 1. 向量检索
         List<SearchResult> vectorResults = search(query, topK * 2);
 
-        // 2. 关键词检索（BM25 模拟）
+        // 2. 关键词检索（简化实现）
         List<SearchResult> keywordResults = keywordSearch(query, topK * 2);
 
         // 3. RRF 混合排序
@@ -58,11 +85,10 @@ public class RagService {
             List<SearchResult> list2,
             int topK) {
 
-        int k = 60; // RRF 常量
+        int k = 60;
         Map<String, Double> scoreMap = new HashMap<>();
         Map<String, SearchResult> resultMap = new HashMap<>();
 
-        // 计算第一个列表的分数
         for (int i = 0; i < list1.size(); i++) {
             SearchResult result = list1.get(i);
             String id = result.getId();
@@ -71,7 +97,6 @@ public class RagService {
             resultMap.putIfAbsent(id, result);
         }
 
-        // 计算第二个列表的分数
         for (int i = 0; i < list2.size(); i++) {
             SearchResult result = list2.get(i);
             String id = result.getId();
@@ -80,7 +105,6 @@ public class RagService {
             resultMap.putIfAbsent(id, result);
         }
 
-        // 按分数排序，取 topK
         return scoreMap.entrySet().stream()
                 .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
                 .limit(topK)
@@ -101,6 +125,18 @@ public class RagService {
                 result.getChunkIndex(),
                 result.getScore()
         );
+    }
+
+    private String buildPrompt(String question, String context) {
+        return "你是一个智能客服助手。请根据以下知识库内容回答用户的问题。\n\n" +
+                "## 知识库内容\n\n" +
+                context + "\n\n" +
+                "## 用户问题\n\n" +
+                question + "\n\n" +
+                "## 回答要求\n\n" +
+                "1. 只根据知识库内容回答，不要编造信息\n" +
+                "2. 如果知识库中没有相关信息，请如实告知\n" +
+                "3. 回答要简洁、专业、有帮助\n";
     }
 
     /**

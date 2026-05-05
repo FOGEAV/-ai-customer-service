@@ -58,6 +58,8 @@ app:
   knowledge:
     chunk-size: 500
     chunk-overlap: 50
+
+    
     top-k: 5
     collection: knowledge_chunks
 
