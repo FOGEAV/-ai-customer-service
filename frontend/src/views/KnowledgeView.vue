@@ -189,6 +189,8 @@ const uploadDocuments = async () => {
     ElMessage.success('上传成功')
     showUploadDialog.value = false
     loadKnowledgeBases()
+    // 自动打开文档列表
+    viewDocuments(currentKb.value)
   } catch (e) {
     ElMessage.error('上传失败')
   } finally {
@@ -200,8 +202,8 @@ const uploadDocuments = async () => {
 const viewDocuments = async (kb) => {
   currentKb.value = kb
   try {
-    // TODO: 实现获取文档列表 API
-    documents.value = []
+    const res = await axios.get(`/api/knowledge/document/list?kbId=${kb.id}`)
+    documents.value = res.data.data
     showDocumentDialog.value = true
   } catch (e) {
     ElMessage.error('加载文档列表失败')
