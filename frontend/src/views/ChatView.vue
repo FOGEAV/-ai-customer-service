@@ -69,7 +69,11 @@
             </el-avatar>
           </div>
           <div class="message-content">
-            <div class="message-text">{{ msg.content }}</div>
+            <div
+              class="message-text"
+              :class="{ 'markdown-body': msg.role === 'assistant' }"
+              v-html="msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content"
+            ></div>
             <div class="message-time">{{ formatTime(msg.createdAt) }}</div>
           </div>
         </div>
@@ -268,6 +272,18 @@ const loadProviders = async () => {
   } catch (e) {
     console.error('加载模型列表失败', e)
   }
+}
+
+// Markdown 渲染
+const md = window.markdownit({
+  html: false,
+  breaks: true,
+  linkify: true
+})
+
+const renderMarkdown = (text) => {
+  if (!text) return ''
+  return md.render(text)
 }
 
 const scrollToBottom = () => {
@@ -486,5 +502,66 @@ onMounted(() => {
 .tip {
   font-size: 12px;
   color: #909399;
+}
+
+/* Markdown 样式 */
+.markdown-body :deep(p) {
+  margin: 8px 0;
+}
+
+.markdown-body :deep(ul),
+.markdown-body :deep(ol) {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+
+.markdown-body :deep(code) {
+  background: #f5f5f5;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.markdown-body :deep(pre) {
+  background: #282c34;
+  color: #abb2bf;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.markdown-body :deep(pre code) {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.markdown-body :deep(table) {
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+
+.markdown-body :deep(th),
+.markdown-body :deep(td) {
+  border: 1px solid #e4e7ed;
+  padding: 8px 12px;
+}
+
+.markdown-body :deep(th) {
+  background: #f5f7fa;
+}
+
+.markdown-body :deep(blockquote) {
+  border-left: 4px solid #409eff;
+  padding-left: 12px;
+  margin: 8px 0;
+  color: #606266;
+}
+
+.markdown-body :deep(h1),
+.markdown-body :deep(h2),
+.markdown-body :deep(h3) {
+  margin: 12px 0 8px;
 }
 </style>
