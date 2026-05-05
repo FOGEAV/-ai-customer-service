@@ -13,7 +13,7 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     List<ChatMessage> findBySessionIdOrderByCreatedAtDesc(String sessionId, Pageable pageable);
     List<ChatMessage> findBySessionIdOrderByCreatedAtAsc(String sessionId);
 
-    @Query("SELECT DISTINCT c.sessionId FROM ChatMessage c ORDER BY MAX(c.createdAt) DESC")
+    @Query("SELECT c.sessionId FROM ChatMessage c GROUP BY c.sessionId ORDER BY MAX(c.createdAt) DESC")
     List<String> findDistinctSessionIds();
 
     @Query("SELECT c FROM ChatMessage c WHERE c.sessionId = :sessionId AND c.role = 'USER' ORDER BY c.createdAt ASC")
