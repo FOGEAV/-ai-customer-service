@@ -61,18 +61,18 @@
         <div
           v-for="(msg, index) in messages"
           :key="index"
-          :class="['message-item', msg.role === 'user' ? 'user' : 'assistant']"
+          :class="['message-item', isUserMessage(msg) ? 'user' : 'assistant']"
         >
           <div class="message-avatar">
             <el-avatar :size="36">
-              {{ msg.role === 'user' ? '我' : 'AI' }}
+              {{ isUserMessage(msg) ? '我' : 'AI' }}
             </el-avatar>
           </div>
           <div class="message-content">
             <div
               class="message-text"
-              :class="{ 'markdown-body': msg.role === 'assistant' }"
-              v-html="msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content"
+              :class="{ 'markdown-body': !isUserMessage(msg) }"
+              v-html="!isUserMessage(msg) ? renderMarkdown(msg.content) : msg.content"
             ></div>
             <div class="message-time">{{ formatTime(msg.createdAt) }}</div>
           </div>
@@ -282,6 +282,11 @@ const loadProviders = async () => {
   } catch (e) {
     console.error('加载模型列表失败', e)
   }
+}
+
+// 判断是否为用户消息
+const isUserMessage = (msg) => {
+  return msg.role?.toLowerCase() === 'user'
 }
 
 // Markdown 渲染
