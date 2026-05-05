@@ -118,8 +118,8 @@
           <el-tag :type="getStatusType(previewDoc?.status)">{{ getStatusText(previewDoc?.status) }}</el-tag>
           <span>切片数：{{ previewDoc?.chunkCount }}</span>
         </div>
-        <div class="preview-text">
-          <p>文档预览功能需要后端支持文件内容读取，当前仅显示元信息。</p>
+        <div class="preview-text" v-loading="previewLoading">
+          <pre>{{ previewContent }}</pre>
         </div>
       </div>
     </el-dialog>
@@ -137,6 +137,8 @@ const showCreateDialog = ref(false)
 const showUploadDialog = ref(false)
 const showDocumentDialog = ref(false)
 const showPreviewDialog = ref(false)
+const previewLoading = ref(false)
+const previewContent = ref('')
 const creating = ref(false)
 const uploading = ref(false)
 const currentKb = ref(null)
@@ -241,9 +243,19 @@ const deleteKnowledgeBase = async (kb) => {
 }
 
 // 预览文档
-const previewDocument = (doc) => {
+const previewDocument = async (doc) => {
   previewDoc.value = doc
+  previewContent.value = ''
   showPreviewDialog.value = true
+  previewLoading.value = true
+  try {
+    const res = await axios.get(`/api/knowledge/document/${doc.id}/content`)
+    previewContent.value = res.data.data
+  } catch (e) {
+    previewContent.value = '加载失败: ' + (e.response?.data?.message || e.message)
+  } finally {
+    previewLoading.value = false
+  }
 }
 
 // 删除文档
@@ -322,5 +334,18 @@ onMounted(() => {
 .preview-text {
   color: #606266;
   line-height: 1.6;
+  min-height: 200px;
+}
+
+.preview-text pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  background: #f5f7fa;
+  padding: 16px;
+  border-radius: 8px;
+  max-height: 500px;
+  overflow-y: auto;
 }
 </style>

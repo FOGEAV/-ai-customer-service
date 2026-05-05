@@ -99,6 +99,26 @@ public class KnowledgeService {
     }
 
     /**
+     * 获取文档内容
+     */
+    public String getDocumentContent(Long documentId) {
+        Document doc = documentRepository.findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+
+        try {
+            Path filePath = Paths.get(doc.getFilePath());
+            if (Files.exists(filePath)) {
+                byte[] content = Files.readAllBytes(filePath);
+                return new String(content, java.nio.charset.StandardCharsets.UTF_8);
+            }
+            return "文件不存在";
+        } catch (IOException e) {
+            log.error("Failed to read document content", e);
+            return "读取文件失败: " + e.getMessage();
+        }
+    }
+
+    /**
      * 删除文档
      */
     @Transactional
