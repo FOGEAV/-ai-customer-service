@@ -59,8 +59,8 @@ public class KnowledgeService {
         byte[] fileContent = file.getBytes();
         String originalFilename = file.getOriginalFilename();
 
-        // 3. 保存文件到临时目录
-        String uploadDir = System.getProperty("java.io.tmpdir") + "/ai-customer-service/uploads/" + kbId;
+        // 3. 保存文件到项目目录
+        String uploadDir = "uploads/" + kbId;
         Path uploadPath = Paths.get(uploadDir);
         Files.createDirectories(uploadPath);
 
