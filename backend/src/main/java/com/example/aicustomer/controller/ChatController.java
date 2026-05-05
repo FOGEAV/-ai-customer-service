@@ -1,6 +1,7 @@
 package com.example.aicustomer.controller;
 
 import com.example.aicustomer.common.Result;
+import com.example.aicustomer.model.dto.SessionDTO;
 import com.example.aicustomer.model.entity.ChatMessage;
 import com.example.aicustomer.service.agent.AgentEngine;
 import com.example.aicustomer.service.chat.ChatService;
@@ -30,6 +31,17 @@ public class ChatController {
     @PostMapping("/session")
     public Result<String> createSession() {
         return Result.success(chatService.createSession());
+    }
+
+    @GetMapping("/sessions")
+    public Result<List<SessionDTO>> getSessions() {
+        return Result.success(chatService.getSessions());
+    }
+
+    @DeleteMapping("/session/{sessionId}")
+    public Result<Void> deleteSession(@PathVariable String sessionId) {
+        chatService.deleteSession(sessionId);
+        return Result.success(null);
     }
 
     @PostMapping("/send")

@@ -1,70 +1,104 @@
 <template>
   <div class="chat-container">
-    <!-- 顶部栏 -->
-    <div class="chat-header">
-      <h2>智能对话</h2>
-      <div class="header-actions">
-        <el-select v-model="currentProvider" placeholder="选择模型" size="small" @change="switchProvider">
-          <el-option
-            v-for="provider in providers"
-            :key="provider"
-            :label="provider"
-            :value="provider"
-          />
-        </el-select>
-        <el-button size="small" @click="createSession">
+    <!-- 左侧会话列表 -->
+    <div class="session-sidebar">
+      <div class="sidebar-header">
+        <h3>对话历史</h3>
+        <el-button size="small" type="primary" @click="createSession">
           <el-icon><Plus /></el-icon>
           新对话
         </el-button>
       </div>
-    </div>
-
-    <!-- 消息列表 -->
-    <div class="message-list" ref="messageListRef">
-      <div v-if="messages.length === 0" class="empty-state">
-        <el-icon :size="64" color="#c0c4cc"><ChatDotRound /></el-icon>
-        <p>开始一个新的对话</p>
-      </div>
-      <div
-        v-for="(msg, index) in messages"
-        :key="index"
-        :class="['message-item', msg.role === 'user' ? 'user' : 'assistant']"
-      >
-        <div class="message-avatar">
-          <el-avatar :size="36">
-            {{ msg.role === 'user' ? '我' : 'AI' }}
-          </el-avatar>
+      <div class="session-list">
+        <div
+          v-for="session in sessions"
+          :key="session.sessionId"
+          :class="['session-item', { active: session.sessionId === sessionId }]"
+          @click="switchSession(session.sessionId)"
+        >
+          <div class="session-title">{{ session.lastMessage || '新对话' }}</div>
+          <div class="session-meta">
+            <span>{{ session.messageCount }} 条消息</span>
+            <span>{{ formatTime(session.lastMessageTime) }}</span>
+          </div>
+          <el-button
+            class="delete-btn"
+            size="small"
+            type="danger"
+            :icon="Delete"
+            @click.stop="deleteSession(session.sessionId)"
+          />
         </div>
-        <div class="message-content">
-          <div class="message-text">{{ msg.content }}</div>
-          <div class="message-time">{{ formatTime(msg.createdAt) }}</div>
-        </div>
-      </div>
-      <div v-if="loading" class="message-item assistant">
-        <div class="message-avatar">
-          <el-avatar :size="36">AI</el-avatar>
-        </div>
-        <div class="message-content">
-          <div class="message-text">{{ streamingContent || '思考中...' }}</div>
+        <div v-if="sessions.length === 0" class="empty-sessions">
+          暂无对话记录
         </div>
       </div>
     </div>
 
-    <!-- 输入区域 -->
-    <div class="input-area">
-      <el-input
-        v-model="inputMessage"
-        type="textarea"
-        :rows="3"
-        placeholder="输入消息..."
-        resize="none"
-        @keydown.enter.ctrl="sendMessage"
-      />
-      <div class="input-actions">
-        <span class="tip">Ctrl + Enter 发送</span>
-        <el-button type="primary" :loading="loading" @click="sendMessage">
-          发送
-        </el-button>
+    <!-- 右侧对话区域 -->
+    <div class="chat-main">
+      <!-- 顶部栏 -->
+      <div class="chat-header">
+        <h2>智能对话</h2>
+        <div class="header-actions">
+          <el-select v-model="currentProvider" placeholder="选择模型" size="small" @change="switchProvider">
+            <el-option
+              v-for="provider in providers"
+              :key="provider"
+              :label="provider"
+              :value="provider"
+            />
+          </el-select>
+        </div>
+      </div>
+
+      <!-- 消息列表 -->
+      <div class="message-list" ref="messageListRef">
+        <div v-if="messages.length === 0" class="empty-state">
+          <el-icon :size="64" color="#c0c4cc"><ChatDotRound /></el-icon>
+          <p>开始一个新的对话</p>
+        </div>
+        <div
+          v-for="(msg, index) in messages"
+          :key="index"
+          :class="['message-item', msg.role === 'user' ? 'user' : 'assistant']"
+        >
+          <div class="message-avatar">
+            <el-avatar :size="36">
+              {{ msg.role === 'user' ? '我' : 'AI' }}
+            </el-avatar>
+          </div>
+          <div class="message-content">
+            <div class="message-text">{{ msg.content }}</div>
+            <div class="message-time">{{ formatTime(msg.createdAt) }}</div>
+          </div>
+        </div>
+        <div v-if="loading" class="message-item assistant">
+          <div class="message-avatar">
+            <el-avatar :size="36">AI</el-avatar>
+          </div>
+          <div class="message-content">
+            <div class="message-text">{{ streamingContent || '思考中...' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 输入区域 -->
+      <div class="input-area">
+        <el-input
+          v-model="inputMessage"
+          type="textarea"
+          :rows="3"
+          placeholder="输入消息... (Ctrl + Enter 发送)"
+          resize="none"
+          @keydown.enter.ctrl="sendMessage"
+        />
+        <div class="input-actions">
+          <span class="tip">Ctrl + Enter 发送</span>
+          <el-button type="primary" :loading="loading" @click="sendMessage">
+            发送
+          </el-button>
+        </div>
       </div>
     </div>
   </div>
@@ -72,11 +106,13 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete } from '@element-plus/icons-vue'
 import axios from 'axios'
 
 const messageListRef = ref(null)
 const messages = ref([])
+const sessions = ref([])
 const inputMessage = ref('')
 const loading = ref(false)
 const streamingContent = ref('')
@@ -84,20 +120,64 @@ const sessionId = ref('')
 const providers = ref([])
 const currentProvider = ref('')
 
+// 加载会话列表
+const loadSessions = async () => {
+  try {
+    const res = await axios.get('/api/chat/sessions')
+    sessions.value = res.data.data
+  } catch (e) {
+    console.error('加载会话列表失败', e)
+  }
+}
+
 // 创建新会话
 const createSession = async () => {
   try {
     const res = await axios.post('/api/chat/session')
     sessionId.value = res.data.data
     messages.value = []
+    loadSessions()
   } catch (e) {
     ElMessage.error('创建会话失败')
+  }
+}
+
+// 切换会话
+const switchSession = async (id) => {
+  sessionId.value = id
+  try {
+    const res = await axios.get(`/api/chat/history?sessionId=${id}`)
+    messages.value = res.data.data
+    scrollToBottom()
+  } catch (e) {
+    ElMessage.error('加载历史消息失败')
+  }
+}
+
+// 删除会话
+const deleteSession = async (id) => {
+  try {
+    await ElMessageBox.confirm('确定删除该对话？', '提示', { type: 'warning' })
+    await axios.delete(`/api/chat/session/${id}`)
+    ElMessage.success('删除成功')
+    if (sessionId.value === id) {
+      sessionId.value = ''
+      messages.value = []
+    }
+    loadSessions()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error('删除失败')
   }
 }
 
 // 发送消息（SSE 流式）
 const sendMessage = async () => {
   if (!inputMessage.value.trim() || loading.value) return
+
+  // 如果没有会话，先创建
+  if (!sessionId.value) {
+    await createSession()
+  }
 
   const userMessage = inputMessage.value.trim()
   inputMessage.value = ''
@@ -114,7 +194,6 @@ const sendMessage = async () => {
   streamingContent.value = ''
 
   try {
-    // 使用 SSE 流式请求
     const eventSource = new EventSource(
       `/api/chat/stream?message=${encodeURIComponent(userMessage)}&sessionId=${sessionId.value}`
     )
@@ -125,7 +204,6 @@ const sendMessage = async () => {
       const data = event.data
       if (data === '[DONE]') {
         eventSource.close()
-        // 添加完整回复
         messages.value.push({
           role: 'assistant',
           content: fullResponse,
@@ -134,6 +212,7 @@ const sendMessage = async () => {
         loading.value = false
         streamingContent.value = ''
         scrollToBottom()
+        loadSessions()
         return
       }
       fullResponse += data
@@ -146,7 +225,6 @@ const sendMessage = async () => {
       eventSource.close()
       loading.value = false
 
-      // 如果有部分内容，仍然显示
       if (streamingContent.value) {
         messages.value.push({
           role: 'assistant',
@@ -166,12 +244,6 @@ const sendMessage = async () => {
   } catch (e) {
     ElMessage.error('发送失败')
     loading.value = false
-    messages.value.push({
-      role: 'assistant',
-      content: '抱歉，发生了错误，请稍后重试。',
-      createdAt: new Date()
-    })
-    scrollToBottom()
   }
 }
 
@@ -198,7 +270,6 @@ const loadProviders = async () => {
   }
 }
 
-// 滚动到底部
 const scrollToBottom = () => {
   nextTick(() => {
     if (messageListRef.value) {
@@ -207,15 +278,20 @@ const scrollToBottom = () => {
   })
 }
 
-// 格式化时间
 const formatTime = (date) => {
   if (!date) return ''
   const d = new Date(date)
-  return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  const now = new Date()
+  const diff = now - d
+
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前'
+  if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前'
+  return d.toLocaleDateString('zh-CN')
 }
 
 onMounted(() => {
-  createSession()
+  loadSessions()
   loadProviders()
 })
 </script>
@@ -223,9 +299,97 @@ onMounted(() => {
 <style scoped>
 .chat-container {
   display: flex;
-  flex-direction: column;
   height: 100vh;
   background: #fff;
+}
+
+/* 左侧会话列表 */
+.session-sidebar {
+  width: 280px;
+  background: #f5f7fa;
+  border-right: 1px solid #e4e7ed;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-header {
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.sidebar-header h3 {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.session-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.session-item {
+  padding: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  position: relative;
+}
+
+.session-item:hover {
+  background: #e8eaed;
+}
+
+.session-item.active {
+  background: #d0e3ff;
+}
+
+.session-title {
+  font-size: 14px;
+  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 24px;
+}
+
+.session-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+}
+
+.delete-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.session-item:hover .delete-btn {
+  opacity: 1;
+}
+
+.empty-sessions {
+  text-align: center;
+  color: #909399;
+  padding: 40px 0;
+  font-size: 14px;
+}
+
+/* 右侧对话区域 */
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .chat-header {
@@ -234,17 +398,12 @@ onMounted(() => {
   justify-content: space-between;
   padding: 12px 20px;
   border-bottom: 1px solid #e4e7ed;
-  background: #fff;
 }
 
 .chat-header h2 {
   font-size: 16px;
   font-weight: 500;
-}
-
-.header-actions {
-  display: flex;
-  gap: 12px;
+  margin: 0;
 }
 
 .message-list {
@@ -315,7 +474,6 @@ onMounted(() => {
 .input-area {
   padding: 16px 20px;
   border-top: 1px solid #e4e7ed;
-  background: #fff;
 }
 
 .input-actions {

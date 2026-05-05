@@ -1,6 +1,7 @@
 package com.example.aicustomer.service.chat;
 
 import com.example.aicustomer.config.AppConfig;
+import com.example.aicustomer.model.dto.SessionDTO;
 import com.example.aicustomer.model.entity.ChatMessage;
 import com.example.aicustomer.repository.ChatMessageRepository;
 import com.example.aicustomer.service.agent.AgentEngine;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -58,6 +60,39 @@ public class ChatService {
      */
     public List<ChatMessage> getChatHistory(String sessionId) {
         return chatMessageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
+    }
+
+    /**
+     * 获取会话列表
+     */
+    public List<SessionDTO> getSessions() {
+        List<String> sessionIds = chatMessageRepository.findDistinctSessionIds();
+        return sessionIds.stream().map(sessionId -> {
+            SessionDTO dto = new SessionDTO();
+            dto.setSessionId(sessionId);
+
+            // 获取最后一条用户消息作为标题
+            List<ChatMessage> userMessages = chatMessageRepository.findUserMessagesBySessionId(sessionId);
+            if (!userMessages.isEmpty()) {
+                ChatMessage lastMsg = userMessages.get(0);
+                dto.setLastMessage(lastMsg.getContent());
+                dto.setLastMessageTime(lastMsg.getCreatedAt());
+            }
+
+            // 获取消息数量
+            List<ChatMessage> allMessages = chatMessageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
+            dto.setMessageCount(allMessages.size());
+
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 删除会话
+     */
+    public void deleteSession(String sessionId) {
+        List<ChatMessage> messages = chatMessageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
+        chatMessageRepository.deleteAll(messages);
     }
 
     private List<SkillContext.ChatMessage> getHistory(String sessionId) {
