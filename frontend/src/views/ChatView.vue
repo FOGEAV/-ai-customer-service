@@ -123,6 +123,7 @@ const streamingContent = ref('')
 const sessionId = ref('')
 const providers = ref([])
 const currentProvider = ref('')
+let currentEventSource = null
 
 // 加载会话列表
 const loadSessions = async () => {
@@ -148,6 +149,14 @@ const createSession = async () => {
 
 // 切换会话
 const switchSession = async (id) => {
+  // 关闭正在进行的 SSE 连接
+  if (currentEventSource) {
+    currentEventSource.close()
+    currentEventSource = null
+  }
+  loading.value = false
+  streamingContent.value = ''
+
   sessionId.value = id
   try {
     const res = await axios.get(`/api/chat/history?sessionId=${id}`)
@@ -201,6 +210,7 @@ const sendMessage = async () => {
     const eventSource = new EventSource(
       `/api/chat/stream?message=${encodeURIComponent(userMessage)}&sessionId=${sessionId.value}`
     )
+    currentEventSource = eventSource
 
     let fullResponse = ''
 

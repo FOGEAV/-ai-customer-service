@@ -233,8 +233,8 @@ const viewDocuments = async (kb) => {
 // 删除知识库
 const deleteKnowledgeBase = async (kb) => {
   try {
-    await ElMessageBox.confirm('确定删除该知识库？', '提示', { type: 'warning' })
-    // TODO: 实现删除知识库 API
+    await ElMessageBox.confirm('确定删除该知识库？所有文档将被删除。', '提示', { type: 'warning' })
+    await axios.delete(`/api/knowledge/base/${kb.id}`)
     ElMessage.success('删除成功')
     loadKnowledgeBases()
   } catch (e) {

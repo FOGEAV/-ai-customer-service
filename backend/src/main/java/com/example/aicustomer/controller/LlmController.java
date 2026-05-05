@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -98,6 +99,16 @@ public class LlmController {
     public Result<Void> switchProvider(@RequestBody SwitchRequest request) {
         llmService.switchProvider(request.getProvider());
         return Result.success(null);
+    }
+
+    @PostMapping("/test")
+    public Result<String> testConnection() {
+        try {
+            String response = llmService.chat("请回复：连接成功", new ArrayList<>());
+            return Result.success(response);
+        } catch (Exception e) {
+            return Result.error(500, "连接失败: " + e.getMessage());
+        }
     }
 
     /**

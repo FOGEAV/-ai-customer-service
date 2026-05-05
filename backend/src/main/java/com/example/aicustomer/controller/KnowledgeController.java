@@ -30,6 +30,12 @@ public class KnowledgeController {
         return Result.success(knowledgeService.listKnowledgeBases());
     }
 
+    @DeleteMapping("/base/{id}")
+    public Result<Void> deleteKnowledgeBase(@PathVariable Long id) {
+        knowledgeService.deleteKnowledgeBase(id);
+        return Result.success(null);
+    }
+
     @PostMapping("/document/upload")
     public Result<Document> uploadDocument(
             @RequestParam("kbId") Long kbId,

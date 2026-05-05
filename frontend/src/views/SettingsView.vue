@@ -220,12 +220,12 @@ const deleteProvider = async (provider) => {
 const testConnection = async (provider) => {
   try {
     ElMessage.info('正在测试连接...')
-    const res = await axios.post('/api/chat/send', {
-      sessionId: 'test-' + Date.now(),
-      message: '你好，请回复"连接成功"'
-    })
-    if (res.data.data.message) {
-      ElMessage.success('连接成功：' + res.data.data.message.substring(0, 50))
+    // 先切换到该供应商
+    await axios.post('/api/llm/switch', { provider: provider.name })
+    // 测试连接
+    const res = await axios.post('/api/llm/test')
+    if (res.data.data) {
+      ElMessage.success('连接成功：' + res.data.data.substring(0, 50))
     }
   } catch (e) {
     ElMessage.error('连接失败：' + (e.response?.data?.message || e.message))

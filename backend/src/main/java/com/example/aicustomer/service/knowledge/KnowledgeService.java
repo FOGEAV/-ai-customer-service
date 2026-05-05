@@ -99,6 +99,24 @@ public class KnowledgeService {
     }
 
     /**
+     * 删除知识库及其所有文档
+     */
+    @Transactional
+    public void deleteKnowledgeBase(Long kbId) {
+        KnowledgeBase kb = knowledgeBaseRepository.findById(kbId)
+                .orElseThrow(() -> new IllegalArgumentException("Knowledge base not found"));
+
+        // 删除知识库下的所有文档
+        List<Document> documents = documentRepository.findByKbId(kbId);
+        for (Document doc : documents) {
+            deleteDocument(doc.getId());
+        }
+
+        // 删除知识库
+        knowledgeBaseRepository.delete(kb);
+    }
+
+    /**
      * 获取文档内容
      */
     public String getDocumentContent(Long documentId) {
