@@ -4,11 +4,8 @@ import com.example.aicustomer.config.AppConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,41 +23,40 @@ public class DocumentProcessor {
     /**
      * 处理文档，返回切分后的文本块
      */
-    public List<TextChunk> processDocument(MultipartFile file) throws IOException {
-        String content = extractText(file);
-        return splitText(content, file.getOriginalFilename());
+    public List<TextChunk> processDocument(byte[] fileContent, String filename) throws IOException {
+        String content = extractText(fileContent, filename);
+        return splitText(content, filename);
     }
 
     /**
      * 提取文本内容
      */
-    private String extractText(MultipartFile file) throws IOException {
-        String filename = file.getOriginalFilename();
+    private String extractText(byte[] fileContent, String filename) throws IOException {
         if (filename == null) {
             throw new IllegalArgumentException("Filename is null");
         }
 
         String extension = getExtension(filename).toLowerCase();
         return switch (extension) {
-            case "txt", "md" -> extractPlainText(file);
-            case "pdf" -> extractPdf(file);
-            case "doc", "docx" -> extractWord(file);
+            case "txt", "md" -> extractPlainText(fileContent);
+            case "pdf" -> extractPdf(fileContent);
+            case "doc", "docx" -> extractWord(fileContent);
             default -> throw new IllegalArgumentException("Unsupported file type: " + extension);
         };
     }
 
-    private String extractPlainText(MultipartFile file) throws IOException {
-        return new String(file.getBytes(), StandardCharsets.UTF_8);
+    private String extractPlainText(byte[] fileContent) throws IOException {
+        return new String(fileContent, StandardCharsets.UTF_8);
     }
 
-    private String extractPdf(MultipartFile file) throws IOException {
+    private String extractPdf(byte[] fileContent) throws IOException {
         // TODO: 使用 Apache PDFBox 提取 PDF 文本
         // 这里先返回简单实现
         log.warn("PDF extraction not implemented yet, returning empty content");
         return "";
     }
 
-    private String extractWord(MultipartFile file) throws IOException {
+    private String extractWord(byte[] fileContent) throws IOException {
         // TODO: 使用 Apache POI 提取 Word 文本
         // 这里先返回简单实现
         log.warn("Word extraction not implemented yet, returning empty content");

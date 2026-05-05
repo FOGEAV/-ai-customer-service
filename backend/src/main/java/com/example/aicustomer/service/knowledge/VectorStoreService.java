@@ -65,7 +65,7 @@ public class VectorStoreService {
             String body = """
                 {
                     "vectors": {
-                        "size": 1536,
+                        "size": 512,
                         "distance": "Cosine"
                     }
                 }

@@ -3,7 +3,9 @@ package com.example.aicustomer.service.chat;
 import com.example.aicustomer.config.AppConfig;
 import com.example.aicustomer.model.entity.ChatMessage;
 import com.example.aicustomer.repository.ChatMessageRepository;
+import com.example.aicustomer.service.agent.AgentEngine;
 import com.example.aicustomer.service.llm.LlmService;
+import com.example.aicustomer.service.skill.SkillContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -18,7 +20,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ChatService {
 
-    private final LlmService llmService;
+    private final AgentEngine agentEngine;
     private final ChatMessageRepository chatMessageRepository;
     private final AppConfig appConfig;
 
@@ -37,10 +39,13 @@ public class ChatService {
         saveMessage(sessionId, "USER", userMessage);
 
         // 2. 获取历史消息
-        List<LlmService.Message> history = getHistory(sessionId);
+        List<SkillContext.ChatMessage> history = getHistory(sessionId);
 
-        // 3. 调用 LLM
-        String response = llmService.chat(userMessage, history);
+        // 3. 通过 Agent 引擎处理
+        AgentEngine.AgentResponse agentResponse = agentEngine.process(userMessage, sessionId, history);
+        String response = agentResponse.getResponse();
+
+        log.info("Agent used skill: {}", agentResponse.getSkillName());
 
         // 4. 保存助手回复
         saveMessage(sessionId, "ASSISTANT", response);
@@ -55,18 +60,18 @@ public class ChatService {
         return chatMessageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
     }
 
-    private List<LlmService.Message> getHistory(String sessionId) {
+    private List<SkillContext.ChatMessage> getHistory(String sessionId) {
         int maxHistory = appConfig.getChat().getMaxHistory();
         List<ChatMessage> messages = chatMessageRepository
                 .findBySessionIdOrderByCreatedAtDesc(sessionId, PageRequest.of(0, maxHistory));
 
-        List<LlmService.Message> history = new ArrayList<>();
+        List<SkillContext.ChatMessage> history = new ArrayList<>();
         for (int i = messages.size() - 1; i >= 0; i--) {
             ChatMessage msg = messages.get(i);
-            history.add(new LlmService.Message(
-                    msg.getRole().toLowerCase(),
-                    msg.getContent()
-            ));
+            SkillContext.ChatMessage skillMsg = new SkillContext.ChatMessage();
+            skillMsg.setRole(msg.getRole().toLowerCase());
+            skillMsg.setContent(msg.getContent());
+            history.add(skillMsg);
         }
         return history;
     }

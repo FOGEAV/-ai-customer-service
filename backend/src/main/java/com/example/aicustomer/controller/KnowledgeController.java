@@ -33,9 +33,13 @@ public class KnowledgeController {
     @PostMapping("/document/upload")
     public Result<Document> uploadDocument(
             @RequestParam("kbId") Long kbId,
-            @RequestParam("file") MultipartFile file) throws IOException {
-        Document doc = knowledgeService.uploadDocument(kbId, file);
-        return Result.success(doc);
+            @RequestParam("file") MultipartFile file) {
+        try {
+            Document doc = knowledgeService.uploadDocument(kbId, file);
+            return Result.success(doc);
+        } catch (Exception e) {
+            return Result.error(500, "上传失败: " + e.getMessage());
+        }
     }
 
     @GetMapping("/document/status")
@@ -52,6 +56,11 @@ public class KnowledgeController {
     public Result<Void> deleteDocument(@PathVariable Long id) {
         knowledgeService.deleteDocument(id);
         return Result.success(null);
+    }
+
+    @GetMapping("/test")
+    public Result<String> test() {
+        return Result.success("Knowledge API is working");
     }
 
     @Data

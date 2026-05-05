@@ -55,25 +55,30 @@ public class KnowledgeService {
         KnowledgeBase kb = knowledgeBaseRepository.findById(kbId)
                 .orElseThrow(() -> new IllegalArgumentException("Knowledge base not found"));
 
-        // 2. 保存文件
-        String uploadDir = "uploads/" + kbId;
+        // 2. 先读取文件内容（因为 transferTo 后临时文件会删除）
+        byte[] fileContent = file.getBytes();
+        String originalFilename = file.getOriginalFilename();
+
+        // 3. 保存文件到临时目录
+        String uploadDir = System.getProperty("java.io.tmpdir") + "/ai-customer-service/uploads/" + kbId;
         Path uploadPath = Paths.get(uploadDir);
         Files.createDirectories(uploadPath);
 
-        String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+        String filename = UUID.randomUUID() + "_" + originalFilename;
         Path filePath = uploadPath.resolve(filename);
-        file.transferTo(filePath.toFile());
+        Files.write(filePath, fileContent);
+        log.info("File saved to: {}", filePath);
 
-        // 3. 创建文档记录
+        // 4. 创建文档记录
         Document document = new Document();
         document.setKbId(kbId);
-        document.setName(file.getOriginalFilename());
+        document.setName(originalFilename);
         document.setFilePath(filePath.toString());
         document.setStatus("PENDING");
         document = documentRepository.save(document);
 
-        // 4. 异步处理文档（向量化）
-        processDocumentAsync(document, file);
+        // 5. 异步处理文档（向量化）
+        processDocumentAsync(document, fileContent, originalFilename);
 
         return document;
     }
@@ -118,7 +123,7 @@ public class KnowledgeService {
     /**
      * 异步处理文档
      */
-    private void processDocumentAsync(Document document, MultipartFile file) {
+    private void processDocumentAsync(Document document, byte[] fileContent, String filename) {
         // TODO: 使用 @Async 或线程池异步处理
         // 这里先同步处理
         try {
@@ -126,7 +131,7 @@ public class KnowledgeService {
             documentRepository.save(document);
 
             // 1. 处理文档，切分文本
-            List<DocumentProcessor.TextChunk> chunks = documentProcessor.processDocument(file);
+            List<DocumentProcessor.TextChunk> chunks = documentProcessor.processDocument(fileContent, filename);
 
             // 2. 向量化并存储
             vectorStoreService.storeVectors(document.getId(), chunks);
@@ -138,7 +143,7 @@ public class KnowledgeService {
 
             log.info("Document processed successfully: {}, chunks: {}", document.getId(), chunks.size());
         } catch (Exception e) {
-            log.error("Failed to process document: {}", document.getId(), e);
+            log.error("Failed to process document: {} - Error: {}", document.getId(), e.getMessage(), e);
             document.setStatus("FAILED");
             documentRepository.save(document);
         }

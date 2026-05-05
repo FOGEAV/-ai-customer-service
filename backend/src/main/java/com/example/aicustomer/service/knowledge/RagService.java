@@ -24,8 +24,10 @@ public class RagService {
     public String query(String question) {
         // 1. 检索相关文档
         List<SearchResult> results = search(question, appConfig.getKnowledge().getTopK());
+        log.info("RAG search found {} results for question: {}", results.size(), question);
 
         if (results.isEmpty()) {
+            log.warn("No results found in knowledge base");
             return "抱歉，知识库中没有找到相关信息。";
         }
 
@@ -33,6 +35,7 @@ public class RagService {
         String context = results.stream()
                 .map(SearchResult::getContent)
                 .collect(Collectors.joining("\n\n"));
+        log.info("RAG context length: {}", context.length());
 
         // 3. 构建 Prompt
         String prompt = buildPrompt(question, context);
