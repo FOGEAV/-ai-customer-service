@@ -98,14 +98,30 @@
           </template>
         </el-table-column>
         <el-table-column prop="chunkCount" label="切片数" width="100" />
-        <el-table-column label="操作" width="100">
+        <el-table-column label="操作" width="180">
           <template #default="{ row }">
+            <el-button size="small" @click="previewDocument(row)">
+              预览
+            </el-button>
             <el-button size="small" type="danger" @click="deleteDocument(row)">
               删除
             </el-button>
           </template>
         </el-table-column>
       </el-table>
+    </el-dialog>
+
+    <!-- 文档预览对话框 -->
+    <el-dialog v-model="showPreviewDialog" :title="previewDoc?.name" width="700px">
+      <div class="preview-content">
+        <div class="preview-meta">
+          <el-tag :type="getStatusType(previewDoc?.status)">{{ getStatusText(previewDoc?.status) }}</el-tag>
+          <span>切片数：{{ previewDoc?.chunkCount }}</span>
+        </div>
+        <div class="preview-text">
+          <p>文档预览功能需要后端支持文件内容读取，当前仅显示元信息。</p>
+        </div>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -120,9 +136,11 @@ const documents = ref([])
 const showCreateDialog = ref(false)
 const showUploadDialog = ref(false)
 const showDocumentDialog = ref(false)
+const showPreviewDialog = ref(false)
 const creating = ref(false)
 const uploading = ref(false)
 const currentKb = ref(null)
+const previewDoc = ref(null)
 const selectedFiles = ref([])
 
 const createForm = ref({
@@ -222,6 +240,12 @@ const deleteKnowledgeBase = async (kb) => {
   }
 }
 
+// 预览文档
+const previewDocument = (doc) => {
+  previewDoc.value = doc
+  showPreviewDialog.value = true
+}
+
 // 删除文档
 const deleteDocument = async (doc) => {
   try {
@@ -280,5 +304,23 @@ onMounted(() => {
 
 .upload-info p {
   margin: 4px 0;
+}
+
+.preview-content {
+  min-height: 200px;
+}
+
+.preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.preview-text {
+  color: #606266;
+  line-height: 1.6;
 }
 </style>
