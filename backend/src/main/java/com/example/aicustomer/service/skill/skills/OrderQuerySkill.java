@@ -2,10 +2,13 @@ package com.example.aicustomer.service.skill.skills;
 
 import com.example.aicustomer.service.skill.Skill;
 import com.example.aicustomer.service.skill.SkillContext;
+import com.example.aicustomer.service.skill.SkillDescriptor;
 import com.example.aicustomer.service.skill.SkillResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,7 +28,7 @@ public class OrderQuerySkill implements Skill {
 
     @Override
     public String getDescription() {
-        return "查询订单状态";
+        return "查询订单状态和物流信息";
     }
 
     @Override
@@ -48,6 +51,32 @@ public class OrderQuerySkill implements Skill {
     @Override
     public boolean canHandle(String input) {
         return input.contains("订单") || input.toLowerCase().contains("order");
+    }
+
+    @Override
+    public SkillDescriptor getSkillDescriptor() {
+        return SkillDescriptor.builder()
+                .name(getName())
+                .description(getDescription())
+                .examples(Arrays.asList(
+                        "查询订单 123456 的状态",
+                        "我的订单 order789 到哪了",
+                        "订单号是多少"
+                ))
+                .parameters(List.of(
+                        SkillDescriptor.ParameterInfo.builder()
+                                .name("orderId")
+                                .description("订单编号")
+                                .type("string")
+                                .required(true)
+                                .build()
+                ))
+                .build();
+    }
+
+    @Override
+    public int getPriority() {
+        return 10;
     }
 
     private String extractOrderId(String input) {

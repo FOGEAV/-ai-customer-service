@@ -24,27 +24,55 @@ public class McpServer {
      */
     public McpResponse handleRequest(McpRequest request) {
         String method = request.getMethod();
+        log.debug("MCP request: method={}, id={}", method, request.getId());
 
-        return switch (method) {
-            case "initialize" -> handleInitialize(request);
-            case "tools/list" -> handleListTools(request);
-            case "tools/call" -> handleCallTool(request);
-            default -> McpResponse.error(request.getId(), -32601, "Method not found: " + method);
-        };
+        try {
+            return switch (method) {
+                case "initialize" -> handleInitialize(request);
+                case "notifications/initialized" -> handleNotificationsInitialized(request);
+                case "ping" -> handlePing(request);
+                case "tools/list" -> handleListTools(request);
+                case "tools/call" -> handleCallTool(request);
+                default -> McpResponse.error(request.getId(), -32601, "Method not found: " + method);
+            };
+        } catch (Exception e) {
+            log.error("Error handling MCP request: method={}", method, e);
+            return McpResponse.error(request.getId(), -32603, "Internal error: " + e.getMessage());
+        }
     }
 
     /**
-     * 初始化请求
+     * 初始化请求 - 返回服务器能力和信息
      */
     private McpResponse handleInitialize(McpRequest request) {
         Map<String, Object> result = new HashMap<>();
         result.put("protocolVersion", "2024-11-05");
-        result.put("capabilities", Map.of("tools", Map.of()));
+        result.put("capabilities", Map.of(
+                "tools", Map.of(),
+                "logging", Map.of()
+        ));
         result.put("serverInfo", Map.of(
                 "name", "ai-customer-service",
                 "version", "1.0.0"
         ));
+        log.info("MCP client initialized");
         return McpResponse.success(request.getId(), result);
+    }
+
+    /**
+     * 客户端初始化完成通知 - MCP 通知不需要 result
+     */
+    private McpResponse handleNotificationsInitialized(McpRequest request) {
+        log.info("MCP client confirmed initialization");
+        // 通知类型不需要返回 result
+        return null;
+    }
+
+    /**
+     * 心跳检测
+     */
+    private McpResponse handlePing(McpRequest request) {
+        return McpResponse.success(request.getId(), Map.of());
     }
 
     /**
@@ -85,6 +113,7 @@ public class McpServer {
             tools.add(toolInfo);
         }
 
+        log.info("Listed {} MCP tools", tools.size());
         return McpResponse.success(request.getId(), Map.of("tools", tools));
     }
 
@@ -92,11 +121,15 @@ public class McpServer {
      * 调用工具
      */
     private McpResponse handleCallTool(McpRequest request) {
-        try {
-            Map<String, Object> params = request.getParams();
-            String toolName = (String) params.get("name");
-            Map<String, Object> args = (Map<String, Object>) params.get("arguments");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> params = request.getParams();
+        String toolName = (String) params.get("name");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> args = (Map<String, Object>) params.get("arguments");
 
+        log.info("Calling MCP tool: {} with args: {}", toolName, args);
+
+        try {
             Object result = toolRegistry.executeTool(toolName, args);
 
             Map<String, Object> response = new HashMap<>();
@@ -106,9 +139,18 @@ public class McpServer {
             )));
 
             return McpResponse.success(request.getId(), response);
+        } catch (IllegalArgumentException e) {
+            log.warn("Tool call failed: {}", e.getMessage());
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", List.of(Map.of(
+                    "type", "text",
+                    "text", "错误: " + e.getMessage()
+            )));
+            response.put("isError", true);
+            return McpResponse.success(request.getId(), response);
         } catch (Exception e) {
-            log.error("Failed to call tool", e);
-            return McpResponse.error(request.getId(), -32000, e.getMessage());
+            log.error("Tool execution error: {}", toolName, e);
+            return McpResponse.error(request.getId(), -32000, "工具执行失败: " + e.getMessage());
         }
     }
 

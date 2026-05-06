@@ -58,10 +58,11 @@ app:
   knowledge:
     chunk-size: 500
     chunk-overlap: 50
-
-    
     top-k: 5
     collection: knowledge_chunks
+  mcp:
+    enabled: true
+    session-timeout: 1800000  # SSE 会话超时时间 (ms)，默认 30 分钟
 
 logging:
   level:

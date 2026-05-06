@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,7 +23,7 @@ public class SkillRegistry {
      */
     public void registerSkill(Skill skill) {
         skills.put(skill.getName(), skill);
-        log.info("Registered skill: {}", skill.getName());
+        log.info("Registered skill: {} with priority: {}", skill.getName(), skill.getPriority());
     }
 
     /**
@@ -33,21 +34,21 @@ public class SkillRegistry {
     }
 
     /**
-     * 获取所有技能
+     * 获取所有技能（按优先级降序排序）
      */
     public List<Skill> getAllSkills() {
-        return new ArrayList<>(skills.values());
+        return skills.values().stream()
+                .sorted(Comparator.comparingInt(Skill::getPriority).reversed())
+                .toList();
     }
 
     /**
      * 根据输入匹配技能
      */
     public Skill matchSkill(String input) {
-        for (Skill skill : skills.values()) {
-            if (skill.canHandle(input)) {
-                return skill;
-            }
-        }
-        return null;
+        return skills.values().stream()
+                .filter(skill -> skill.canHandle(input))
+                .max(Comparator.comparingInt(Skill::getPriority))
+                .orElse(null);
     }
 }

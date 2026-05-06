@@ -2,9 +2,14 @@ package com.example.aicustomer.service.skill.skills;
 
 import com.example.aicustomer.service.skill.Skill;
 import com.example.aicustomer.service.skill.SkillContext;
+import com.example.aicustomer.service.skill.SkillDescriptor;
 import com.example.aicustomer.service.skill.SkillResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * 闲聊技能
@@ -20,7 +25,7 @@ public class ChitchatSkill implements Skill {
 
     @Override
     public String getDescription() {
-        return "闲聊对话";
+        return "闲聊对话和问候";
     }
 
     @Override
@@ -47,5 +52,25 @@ public class ChitchatSkill implements Skill {
     public boolean canHandle(String input) {
         // 作为兜底技能
         return true;
+    }
+
+    @Override
+    public SkillDescriptor getSkillDescriptor() {
+        return SkillDescriptor.builder()
+                .name(getName())
+                .description(getDescription())
+                .examples(Arrays.asList(
+                        "你好",
+                        "你是谁",
+                        "谢谢",
+                        "再见"
+                ))
+                .parameters(Collections.emptyList())
+                .build();
+    }
+
+    @Override
+    public int getPriority() {
+        return -10;
     }
 }
